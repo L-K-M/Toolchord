@@ -62,13 +62,13 @@ jobs:
         uses: L-K-M/zai-code-review@7e2222dd5ea9f0c36f9c3683118752ab424d2b35
         with:
           ZAI_API_KEY: ${{ env.ZAI_API_KEY }}
-          # StepFun step-5-preview reviews the low-risk chunks the classifier routes
+          # StepFun step-5 reviews the low-risk chunks the classifier routes
           # to the fast tier and deputizes for rate-limited deep chunks; GLM keeps
           # deep routing and escalation. An empty STEPFUN_API_KEY secret keeps the
           # fast tier on Z.ai.
           FAST_API_KEY: ${{ secrets.STEPFUN_API_KEY }}
           FAST_API_URL: https://api.stepfun.ai/step_plan/v1/chat/completions
-          FAST_MODEL: step-5-preview
+          FAST_MODEL: step-5
           ZAI_MODEL: glm-5.3
           ZAI_MODEL_FAST: glm-5.3-flash
           ZAI_REASONING_EFFORT: high
