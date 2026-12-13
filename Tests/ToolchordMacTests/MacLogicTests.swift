@@ -180,6 +180,18 @@ import ToolchordCore
         defaults.removePersistentDomain(forName: suite)
     }
 
+    @Test func motionAndSoundAreOnUntilTurnedOff() {
+        let defaults = makeDefaults()
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.animatesResults)
+        #expect(preferences.playsSounds)
+        preferences.animatesResults = false
+        preferences.playsSounds = false
+        let reloaded = AppPreferences(defaults: defaults)
+        #expect(!reloaded.animatesResults)
+        #expect(!reloaded.playsSounds)
+    }
+
     @Test func recentsAreBoundedAndCanBeTurnedOff() {
         let preferences = AppPreferences(defaults: makeDefaults())
         for id in ["a", "b", "c", "d", "e"] { preferences.recordUse(of: id) }

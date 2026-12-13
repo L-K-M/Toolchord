@@ -38,6 +38,8 @@ struct PaletteView: View {
     /// The command list's width beside the preview.
     var listWidth: CGFloat = Theme.listWidth
     var style: PaletteStyle = .standard
+    /// Moves result text when it changes; nil draws it in place.
+    var stage: TypeStage?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -74,6 +76,7 @@ struct PaletteView: View {
         .themedForeground(style)
         .tint(style.tint)
         .environment(\.paletteStyle, style)
+        .environment(\.typeStage, stage)
         .onChange(of: session.preview) { _, preview in
             Announcer.announce(preview: preview, session: session)
         }
@@ -614,7 +617,8 @@ private struct SuccessView: View {
             sensitivity: output.sensitivity,
             dimmed: dimmed,
             accessibilityLabel: "Result of \(command.title)",
-            focus: focus
+            focus: focus,
+            register: isTool ? .typing : .browse
         )
         .wellBackground()
     }

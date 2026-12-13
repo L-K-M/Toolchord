@@ -105,6 +105,16 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            Section {
+                Toggle("Move text when a result changes", isOn: $preferences.animatesResults)
+                Toggle("Play sounds", isOn: $preferences.playsSounds)
+            } header: {
+                Text("Motion and Sound")
+            } footer: {
+                Text("Characters slide, turn over, and drop to show what a tool changed. Reduce Motion in Accessibility settings turns this off. Sounds follow the system setting for user interface sound effects.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Privacy") {
                 Label {
                     Text("Palette input and samples stay on this Mac. When you generate a tool with an external provider, it receives your description and, for revisions, the current tool definition. Toolchord reads the clipboard only when you paste, keeps your input in memory only while the palette is open, and never stores or logs it. Results you copy go to the system clipboard, which macOS may share with your other devices through Universal Clipboard. Generated random strings stay on this Mac and are marked as confidential for clipboard history apps.")

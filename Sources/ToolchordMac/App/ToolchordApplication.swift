@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func observeTheme() {
         withObservationTracking {
             panelController.applyTheme(preferences.theme, textSizes: preferences.textSizes)
+            panelController.applyFeel(animatesResults: preferences.animatesResults, playsSounds: preferences.playsSounds)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeTheme() }
         }

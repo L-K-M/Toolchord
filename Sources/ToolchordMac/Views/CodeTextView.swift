@@ -52,6 +52,16 @@ final class CodeTextView: NSTextView {
     private(set) var content: Content = .editor
     /// The style the view last applied.
     private(set) var appliedStyle: PaletteStyle?
+    /// The opacity the view shows at, such as dimmed while a new result is
+    /// on its way.
+    var restingAlpha: CGFloat = 1 {
+        didSet { alphaValue = isStaged ? 0 : restingAlpha }
+    }
+    /// While the type stage draws this view's characters in motion, the view
+    /// itself is invisible; it still takes selection and accessibility.
+    var isStaged = false {
+        didSet { alphaValue = isStaged ? 0 : restingAlpha }
+    }
 
     enum Content {
         /// Plain input text, restyled in place.
@@ -256,6 +266,8 @@ struct ResultTextView: NSViewRepresentable {
     let dimmed: Bool
     let accessibilityLabel: String
     var focus: PaletteFocus?
+    /// How changes to this result move on the type stage.
+    var register: TypeStage.Register = .browse
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -267,6 +279,7 @@ struct ResultTextView: NSViewRepresentable {
             textView.isSelectable = false
             textView.refusesFocus = true
         }
+        context.coordinator.stage = context.environment.typeStage
         apply(to: textView, style: style, coordinator: context.coordinator)
         focus?.resultView = textView
         return scrollView
@@ -276,18 +289,26 @@ struct ResultTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? CodeTextView else { return }
         focus?.resultView = textView
         textView.setAccessibilityLabel(accessibilityLabel)
+        context.coordinator.stage = context.environment.typeStage
         apply(to: textView, style: context.environment.paletteStyle, coordinator: context.coordinator)
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        guard let textView = scrollView.documentView as? CodeTextView else { return }
+        coordinator.stage?.resultViewWillLeave(textView)
     }
 
     private func apply(to textView: CodeTextView, style: PaletteStyle, coordinator: Coordinator) {
         textView.apply(style)
-        coordinator.show(text, syntax: syntax, style: style, identity: identity, in: textView)
+        textView.restingAlpha = dimmed ? 0.45 : 1
+        coordinator.show(text, syntax: syntax, style: style, identity: identity, register: register, in: textView)
         textView.copySensitivity = sensitivity
-        textView.alphaValue = dimmed ? 0.45 : 1
     }
 
     @MainActor
     final class Coordinator {
+        /// Moves the characters when the result changes; nil in previews.
+        weak var stage: TypeStage?
         private var text: String?
         private var syntax: SyntaxKind?
         private var style: PaletteStyle?
@@ -298,17 +319,33 @@ struct ResultTextView: NSViewRepresentable {
         /// same identity, such as after an edit to the input or a theme
         /// change, keeps the scroll position (AppKit clamps it when the new
         /// text is shorter).
-        func show(_ text: String, syntax: SyntaxKind, style: PaletteStyle, identity: String, in textView: NSTextView) {
+        ///
+        /// A new result moves on the type stage when only its text changed;
+        /// a new style (a theme change) redraws in place.
+        func show(_ text: String, syntax: SyntaxKind, style: PaletteStyle, identity: String, register: TypeStage.Register = .browse, in textView: CodeTextView) {
             let isNewResult = identity != self.identity
+            let isFirstText = self.text == nil
             self.identity = identity
             let isSameText = self.text.map { $0.hasSameUTF8(as: text) } ?? false
-            if !isSameText || syntax != self.syntax || style != self.style {
-                self.text = text
-                self.syntax = syntax
-                self.style = style
-                textView.textStorage?.setAttributedString(SyntaxHighlighter.attributedString(for: text, syntax: syntax, style: style))
+            let isRestyle = self.style != nil && style != self.style
+            guard !isSameText || syntax != self.syntax || style != self.style else {
+                if isNewResult { textView.scroll(.zero) }
+                return
             }
+            if isRestyle && textView.isStaged {
+                // A theme change mid-motion: show the text in its new style now.
+                stage?.reset()
+            } else if !isFirstText && !isRestyle {
+                stage?.willReplaceText(in: textView)
+            }
+            self.text = text
+            self.syntax = syntax
+            self.style = style
+            textView.textStorage?.setAttributedString(SyntaxHighlighter.attributedString(for: text, syntax: syntax, style: style))
             if isNewResult { textView.scroll(.zero) }
+            if !isRestyle {
+                stage?.present(textView, register: register)
+            }
         }
     }
 }

@@ -24,6 +24,8 @@ Developer tools a shortcut away. Toolchord is a native macOS palette for the sma
 
 Paste something and Toolchord suggests the tools that fit it. Every result shows exactly what ⌘↵ will copy, errors point to the line and column, and inspectors give each field its own Copy button.
 
+Results move. Choose another tool or option and the characters that survive slide to their new places, new ones flap in, and removed ones drop out, so you can see what each tool changed. Pasted input lands face down, in the shape of your text but never its characters, and turns into the result. [Design note](docs/movable-type.md)
+
 ## Make Custom Tool
 
 Search for **Make Custom Tool** in the palette. Describe a new tool, choose a provider and model, then press **⌘↵** to try the generated JavaScript on a sample. Press **⌘S** to add it to the palette.
@@ -78,7 +80,7 @@ script generates the Xcode project first; nothing is published without `--push`.
 | ⌘K | Actions: copy without closing, options, regenerate, and more |
 | esc | Back, or close |
 
-Settings (from the menu bar icon or ⌘, in the palette) have two tabs. General covers the shortcut, opening at login, the menu bar icon, JSON and XML indentation, and recent tools. Appearance covers themes.
+Settings (from the menu bar icon or ⌘, in the palette) have two tabs. General covers the shortcut, opening at login, the menu bar icon, JSON and XML indentation, recent tools, and motion and sound. Appearance covers themes.
 
 ## Themes
 
@@ -119,6 +121,7 @@ To add a bundled tool, put its JavaScript file in a family folder under `Sources
 - [Implementation contracts](docs/implementation-contracts.md): tool contracts, fixtures, and native decisions
 - [Research](docs/research.md): competitors, demand, the catalog decision, and macOS constraints
 - [Design review](docs/design-review.md): how the proposed mockups shaped the panel
+- [Movable type](docs/movable-type.md): the concepts explored for how results change, and the one built
 
 **Status:** first release implemented. Toolchord is a working name.
 
