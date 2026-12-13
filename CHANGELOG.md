@@ -51,6 +51,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- ↑ and ↓ move the list's highlight again on macOS 27. The preview followed
+  the new selection, but the highlighted row stayed behind.
+
 - The shortcut recorder no longer rejects macOS shortcuts that are turned
   off in System Settings, such as ⌃⌥Space when the input source shortcuts
   are off or ⌘Space when Spotlight's is. It asks macOS which ones are on,

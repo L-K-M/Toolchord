@@ -224,7 +224,7 @@ private struct CommandList: View {
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(section.commandIDs, id: \.self) { id in
                                 if let command = session.command(id) {
-                                    CommandRow(command: command, isSelected: id == session.selectedID)
+                                    CommandRow(command: command, session: session)
                                         .id(id)
                                         .contentShape(Rectangle())
                                         // One tap selects; a second tap on the already-selected row
@@ -263,7 +263,13 @@ private struct CommandList: View {
 private struct CommandRow: View {
     @Environment(\.paletteStyle) private var style
     let command: ToolCommand
-    let isSelected: Bool
+    /// Read in the row's own body, so the row observes the selection itself.
+    /// A selection passed in from the list's lazy stack was not redrawn on
+    /// macOS 27 when ↑ and ↓ moved it: the preview followed, the highlight
+    /// stayed behind.
+    let session: PaletteSession
+
+    private var isSelected: Bool { session.selectedID == command.id }
 
     var body: some View {
         HStack(spacing: 10) {
