@@ -37,6 +37,8 @@ public final class AppPreferences: SessionPreferences {
         static let customTheme = "customTheme"
         static let codeFontSize = "codeFontSize"
         static let interfaceTextSize = "interfaceTextSize"
+        static let animatesResults = "animatesResults"
+        static let playsSounds = "playsSounds"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -63,6 +65,18 @@ public final class AppPreferences: SessionPreferences {
 
     public var showsMenuBarIcon: Bool {
         didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
+    }
+
+    /// Whether result text moves to its new place when it changes. Reduce
+    /// Motion turns motion off whatever this says.
+    public var animatesResults: Bool {
+        didSet { defaults.set(animatesResults, forKey: Key.animatesResults) }
+    }
+
+    /// Whether the palette plays its sounds. macOS's own setting for user
+    /// interface sound effects silences them too.
+    public var playsSounds: Bool {
+        didSet { defaults.set(playsSounds, forKey: Key.playsSounds) }
     }
 
     public private(set) var recentCommandIDs: [String] {
@@ -99,6 +113,8 @@ public final class AppPreferences: SessionPreferences {
         defaults.register(defaults: [
             Key.remembersRecents: true,
             Key.showsMenuBarIcon: true,
+            Key.animatesResults: true,
+            Key.playsSounds: true,
         ])
         // A stored shortcut may be one the recorder now rejects, such as a
         // palette command key saved by an older build, or corrupt data no key
@@ -115,6 +131,8 @@ public final class AppPreferences: SessionPreferences {
         indent = Indent(rawValue: defaults.string(forKey: Key.indent) ?? "") ?? .two
         remembersRecents = defaults.bool(forKey: Key.remembersRecents)
         showsMenuBarIcon = defaults.bool(forKey: Key.showsMenuBarIcon)
+        animatesResults = defaults.bool(forKey: Key.animatesResults)
+        playsSounds = defaults.bool(forKey: Key.playsSounds)
         recentCommandIDs = defaults.stringArray(forKey: Key.recents) ?? []
         // Stored text another version wrote, or someone edited, may hold
         // values this version rejects; decoding keeps what it can.

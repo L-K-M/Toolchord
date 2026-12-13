@@ -243,6 +243,10 @@ private struct PalettePreviewKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct TypeStageKey: EnvironmentKey {
+    static let defaultValue: TypeStage? = nil
+}
+
 extension EnvironmentValues {
     var paletteStyle: PaletteStyle {
         get { self[PaletteStyleKey.self] }
@@ -254,5 +258,12 @@ extension EnvironmentValues {
     var isPalettePreview: Bool {
         get { self[PalettePreviewKey.self] }
         set { self[PalettePreviewKey.self] = newValue }
+    }
+
+    /// Where results move when they change; nil draws them in place, as in
+    /// the theme preview and snapshots.
+    var typeStage: TypeStage? {
+        get { self[TypeStageKey.self] }
+        set { self[TypeStageKey.self] = newValue }
     }
 }

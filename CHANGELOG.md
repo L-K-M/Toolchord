@@ -29,6 +29,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Movable type. When a result changes, its characters move: those that
+  survive slide to their new places, letters that only change case turn
+  over, new characters flap into place, and removed ones drop out, so you
+  can see what each tool changed. Pasted input lands face down, in the
+  shape of the text but never its characters, and turns into the result.
+  Regenerate clatters a new value into place. Copying plays a plucked
+  chord, and ⌘↵ with nothing to copy shakes the panel. Settings ▸ General
+  ▸ Motion and Sound turns motion and sounds off; Reduce Motion and the
+  system's interface sound setting are respected.
 - Themes. Settings ▸ Appearance shows a live preview of the palette and
   20 presets besides the default look. Every value stays editable: the
   appearance, accent, surface color and opacity, wells, text, code and
@@ -50,6 +59,9 @@ All notable changes to this project are documented here. The format follows
   committed XcodeGen version source in sync with release tags.
 
 ### Fixed
+
+- ↑ and ↓ move the list's highlight again on macOS 27. The preview followed
+  the new selection, but the highlighted row stayed behind.
 
 - The shortcut recorder no longer rejects macOS shortcuts that are turned
   off in System Settings, such as ⌃⌥Space when the input source shortcuts
