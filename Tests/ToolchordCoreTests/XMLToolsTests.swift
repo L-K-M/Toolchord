@@ -26,6 +26,9 @@ import Testing
     @Test func formattedFixturesAndIdempotence() throws {
         let fixtures: [(String, String, String)] = [
             ("<r xmlns:p=\"urn:example\"><p:a id=\"1\"/><p:b/></r>", "<r xmlns:p=\"urn:example\">\n  <p:a id=\"1\"/>\n  <p:b/>\n</r>", "2"),
+            ("<p><b>Hello</b> <i>world</i></p>", "<p><b>Hello</b> <i>world</i></p>", "2"),
+            ("<p><b>x</b>  \t<i>y</i></p>", "<p><b>x</b>  \t<i>y</i></p>", "tab"),
+            ("<r><a/>\r\n  <b/></r>", "<r>\n    <a/>\n    <b/>\n</r>", "4"),
             ("<p>Hello <b>world</b> !</p>", "<p>Hello <b>world</b> !</p>", "2"),
             ("<r xml:space=\"preserve\"><x><a/>  <b/><!--keep--><![CDATA[ < ]]><?keep x?></x></r>", "<r xml:space=\"preserve\"><x><a/>  <b/><!--keep--><![CDATA[ < ]]><?keep x?></x></r>", "2"),
             ("<a><b>text</b><c/></a>", "<a>\n  <b>text</b>\n  <c/>\n</a>", "2"),
