@@ -830,6 +830,11 @@ function htmlToText(input, showLinks, api) {
         }
     }
 
+    function endAnchor() {
+        if (anchor !== null && showLinks) textOut(markupLinkSuffix(anchor.text, anchor.url));
+        anchor = null;
+    }
+
     function boundary(n) {
         if (cell !== null) {
             cell.pendingSpace = cell.lineContent;
@@ -1063,8 +1068,7 @@ function htmlToText(input, showLinks, api) {
         if (t.end) {
             switch (t.name) {
                 case "a":
-                    if (anchor !== null && showLinks) textOut(markupLinkSuffix(anchor.text, anchor.url));
-                    anchor = null;
+                    endAnchor();
                     break;
                 case "pre":
                 case "listing":
@@ -1162,6 +1166,8 @@ function htmlToText(input, showLinks, api) {
                 if (alt.length > 0) textOut("[" + alt + "]");
                 break;
             case "a":
+                // A second link implicitly ends the first one, even without </a>.
+                endAnchor();
                 anchor = { url: t.attributes["href"] || "", text: "" };
                 break;
             case "table":
@@ -1180,10 +1186,7 @@ function htmlToText(input, showLinks, api) {
     }
 
     // End of input
-    if (anchor !== null && showLinks) {
-        textOut(markupLinkSuffix(anchor.text, anchor.url));
-        anchor = null;
-    }
+    endAnchor();
     endRow();
 
     return writer.finish();

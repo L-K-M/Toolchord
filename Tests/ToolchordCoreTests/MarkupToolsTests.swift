@@ -385,6 +385,14 @@ import Testing
         #expect(try run("markdown.plaintext", "| a | b |\n|---|---|\n| x<br>y | | ").output?.primaryText == "a\tb\nx y\t")
     }
 
+    @Test func aNewLinkEndsAnUnclosedLink() throws {
+        let html = "<a href=first>One<a href=second>Two</a> after"
+        #expect(try run("html.plaintext", html, links: true).output?.primaryText == "One (first)Two (second) after")
+        #expect(try run("html.plaintext", html).output?.primaryText == "OneTwo after")
+        let matching = "<a href=first>first<a href=second>Two"
+        #expect(try run("html.plaintext", matching, links: true).output?.primaryText == "firstTwo (second)")
+    }
+
     @Test func linksAndImages() throws {
         let examples: [(String, String)] = [
             ("<a href='HTTPS://example.com'>example.com</a>", "example.com"),
