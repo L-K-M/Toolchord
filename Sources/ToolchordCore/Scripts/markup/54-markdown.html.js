@@ -1098,6 +1098,18 @@ function htmlToText(input, showLinks, api) {
         }
 
         // Start tags
+        // A new term or description ends its sibling. Do not pop the
+        // outer description when starting a term inside a nested list.
+        if (t.name === "dt" || t.name === "dd") {
+            for (var di = frames.length - 1; di >= 0; di--) {
+                var name = frames[di].name;
+                if (name === "dl") break;
+                if (name === "dt" || name === "dd") {
+                    close(name);
+                    break;
+                }
+            }
+        }
         if (t.name === "li") {
             var liIdx = -1;
             var listIdx = -1;
@@ -1146,7 +1158,6 @@ function htmlToText(input, showLinks, api) {
                 open("dd", true);
                 break;
             case "dt":
-                close("dt");
                 open("dt", false);
                 break;
             case "pre":

@@ -393,6 +393,18 @@ import Testing
         #expect(try run("html.plaintext", matching, links: true).output?.primaryText == "firstTwo (second)")
     }
 
+    @Test func omittedDefinitionEndsStayInTheirOwnList() throws {
+        let short = "<dl><dt>Term<dd>One<dd>Two<dt>Next<dd>Three</dl>"
+        let full = "<dl><dt>Term</dt><dd>One</dd><dd>Two</dd><dt>Next</dt><dd>Three</dd></dl>"
+        #expect(try run("html.plaintext", short) == run("html.plaintext", full))
+        let nested = "<dl><dt>Outer<dd>A<dl><dt>Inner<dd>B<dd>C</dl>D<dd>E</dl>"
+        let explicit = "<dl><dt>Outer</dt><dd>A<dl><dt>Inner</dt><dd>B</dd><dd>C</dd></dl>D</dd><dd>E</dd></dl>"
+        #expect(try run("html.plaintext", nested) == run("html.plaintext", explicit))
+        let many = "<dl><dt>T" + String(repeating: "<dd>item", count: 10) + "</dl>"
+        let expected = "T" + String(repeating: "\n  item", count: 10)
+        #expect(try run("html.plaintext", many, limits: ToolLimits(maxNestingDepth: 2)).output?.primaryText == expected)
+    }
+
     @Test func linksAndImages() throws {
         let examples: [(String, String)] = [
             ("<a href='HTTPS://example.com'>example.com</a>", "example.com"),
