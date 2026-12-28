@@ -230,20 +230,29 @@ import ToolchordCore
     @Test func actionTrialsReturnRequestedCopyWithoutSavingTheSample() async throws {
         let folder = directory()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let library = CustomToolLibrary(store: ScriptToolStore(directoryURL: folder))
+        let store = ScriptToolStore(directoryURL: folder)
+        let library = CustomToolLibrary(store: store)
         let editor = CustomToolEditorModel(library: library, generator: UnavailableGenerator())
         var edited = editor.definition
         edited.actions = [.init(id: "copy", title: "Copy Trimmed Text")]
         edited.capabilities = ["clipboard.write"]
         edited.source += "\nfunction perform(action, input, options, api) { api.clipboard.writeText(input.trim()); }"
         editor.scriptText = try ToolScriptDocument.text(for: edited)
-        editor.sampleInput = " hello "
+        editor.sampleInput = " private-action-sample "
         editor.tryAction("copy")
         await editor.waitForIdle()
         #expect(editor.trialWasAction)
-        #expect(editor.trialResult?.output?.primaryText == "hello")
+        #expect(editor.trialResult?.output?.primaryText == "private-action-sample")
         #expect(!editor.canSave)
-        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        // The edited script can autosave while the action is running.
+        // Exercise that path regardless of how quickly the trial finishes.
+        editor.flushRecovery()
+        let journal = try #require(library.recoveryURL)
+        let data = try Data(contentsOf: journal)
+        let recovery = try JSONDecoder().decode(EditorDraftRecovery.self, from: data)
+        #expect(recovery.scriptText == editor.scriptText)
+        #expect(!String(decoding: data, as: UTF8.self).contains("private-action-sample"))
+        #expect(try store.load().isEmpty)
     }
 
     @Test func buttonTrialsReuseThePreviewSeedAndEvaluationTime() async throws {
