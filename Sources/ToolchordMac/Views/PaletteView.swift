@@ -38,6 +38,8 @@ struct PaletteView: View {
     /// The command list's width beside the preview.
     var listWidth: CGFloat = Theme.listWidth
     var style: PaletteStyle = .standard
+    /// Moves result text when it changes; nil draws it in place.
+    var stage: TypeStage?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -74,6 +76,7 @@ struct PaletteView: View {
         .themedForeground(style)
         .tint(style.tint)
         .environment(\.paletteStyle, style)
+        .environment(\.typeStage, stage)
         .onChange(of: session.preview) { _, preview in
             Announcer.announce(preview: preview, session: session)
         }
@@ -224,7 +227,7 @@ private struct CommandList: View {
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(section.commandIDs, id: \.self) { id in
                                 if let command = session.command(id) {
-                                    CommandRow(command: command, isSelected: id == session.selectedID)
+                                    CommandRow(command: command, session: session)
                                         .id(id)
                                         .contentShape(Rectangle())
                                         // One tap selects; a second tap on the already-selected row
@@ -263,7 +266,13 @@ private struct CommandList: View {
 private struct CommandRow: View {
     @Environment(\.paletteStyle) private var style
     let command: ToolCommand
-    let isSelected: Bool
+    /// Read in the row's own body, so the row observes the selection itself.
+    /// A selection passed in from the list's lazy stack was not redrawn on
+    /// macOS 27 when ↑ and ↓ moved it: the preview followed, the highlight
+    /// stayed behind.
+    let session: PaletteSession
+
+    private var isSelected: Bool { session.selectedID == command.id }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -608,7 +617,8 @@ private struct SuccessView: View {
             sensitivity: output.sensitivity,
             dimmed: dimmed,
             accessibilityLabel: "Result of \(command.title)",
-            focus: focus
+            focus: focus,
+            register: isTool ? .typing : .browse
         )
         .wellBackground()
     }

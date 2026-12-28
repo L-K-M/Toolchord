@@ -27,6 +27,8 @@ protocol PaletteCommandHandling: AnyObject {
 /// its menu bar and regains keyboard focus as soon as the panel closes.
 final class PalettePanel: NSPanel {
     weak var commandHandler: PaletteCommandHandling?
+    /// Sees every key press, shortcut, and click in the panel before it is handled.
+    var onUserEvent: ((NSEvent) -> Void)?
     /// The custom field editor for the search field.
     private lazy var searchFieldEditor: SearchFieldEditor = {
         let editor = SearchFieldEditor()
@@ -60,6 +62,16 @@ final class PalettePanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            onUserEvent?(event)
+        default:
+            break
+        }
+        super.sendEvent(event)
+    }
 
     /// Gives the search field a field editor that routes Paste to the session.
     func fieldEditor(for client: Any?) -> NSText? {
@@ -137,6 +149,8 @@ final class PalettePanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return super.performKeyEquivalent(with: event) }
+        // Command-key shortcuts reach the panel here, not through sendEvent.
+        onUserEvent?(event)
         // While an input method is composing, its marked text is not part of
         // the input yet; leave every key to the input method.
         if let textView = firstResponder as? NSTextView, textView.hasMarkedText() {

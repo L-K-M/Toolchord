@@ -25,6 +25,9 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
     private let clipboard: SystemClipboard
     private let panel = PalettePanel()
     private let focus = PaletteFocus()
+    private let stage = TypeStage()
+    private let sounds = TypeSounds()
+    private var shakeTimer: Timer?
     private var hostingView: NSHostingView<PaletteView>!
     private var surface: PaletteSurface!
     private var originApplication: NSRunningApplication?
@@ -48,6 +51,11 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
         self.clipboard = clipboard
         super.init()
         panel.commandHandler = self
+        stage.sounds = sounds
+        panel.onUserEvent = { [weak self] event in
+            let isPointer = event.type != .keyDown
+            self?.stage.noteInteraction(isPointer: isPointer)
+        }
         installContent()
         observeSystemEvents()
     }
@@ -77,6 +85,7 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
     }
 
     public func dismiss(_ reason: DismissReason) {
+        stage.reset()
         let wasVisible = panel.isVisible
         if wasVisible {
             suppressResignDismissal += 1
@@ -96,12 +105,68 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
 
     private func installContent() {
         hostingView = NSHostingView(rootView: makeRootView())
-        surface = PaletteSurface(content: hostingView, blending: .behindWindow)
+        // The type stage lies over the palette, so moving result text can
+        // be drawn above the views that will show it.
+        let container = NSView()
+        for view in [hostingView!, stage.view] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+        }
+        surface = PaletteSurface(content: container, blending: .behindWindow)
         panel.contentView = surface.view
     }
 
     private func makeRootView() -> PaletteView {
-        PaletteView(session: session, actions: self, focus: focus, isNarrow: isNarrow, listWidth: listWidth, style: style)
+        PaletteView(session: session, actions: self, focus: focus, isNarrow: isNarrow, listWidth: listWidth, style: style, stage: stage)
+    }
+
+    // MARK: - Motion and sound
+
+    /// Turns result motion and sounds on or off (Settings ▸ General).
+    public func applyFeel(animatesResults: Bool, playsSounds: Bool) {
+        stage.isEnabled = animatesResults
+        if !animatesResults { stage.reset() }
+        sounds.isEnabled = playsSounds
+    }
+
+    /// Plays the copy sound: the more the copy completes, the fuller the
+    /// chord, and a result with a warning doesn't resolve.
+    private func playCopySound(strings: Int, tone: ResultField.Tone?) {
+        sounds.play(.pluck(strings: strings, chord: tone == .warning ? .suspended : .resolved))
+    }
+
+    /// ⌘↵ with nothing to copy: the panel shakes its head.
+    private func refuseCopy() {
+        if sounds.isEnabled {
+            sounds.play(.refuse)
+        } else {
+            NSSound.beep()
+        }
+        guard panel.isVisible, shakeTimer == nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        // A damped side-to-side shake: 7 points, three swings, 320 ms.
+        let origin = panel.frame.origin
+        let start = CACurrentMediaTime()
+        let duration = 0.32
+        shakeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let elapsed = CACurrentMediaTime() - start
+                guard elapsed < duration, self.panel.isVisible else {
+                    self.shakeTimer?.invalidate()
+                    self.shakeTimer = nil
+                    if self.panel.isVisible { self.panel.setFrameOrigin(origin) }
+                    return
+                }
+                let offset = 7 * exp(-elapsed / 0.11) * sin(2 * .pi * elapsed / 0.1)
+                self.panel.setFrameOrigin(NSPoint(x: (origin.x + offset).rounded(), y: origin.y))
+            }
+        }
     }
 
     private func updateLayout(width: CGFloat) {
@@ -219,26 +284,33 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
     }
 
     func copyAndClose() {
+        let tone = session.copyableOutput?.statusTone
         switch session.copyPrimary() {
         case .copied:
+            playCopySound(strings: 4, tone: tone)
             dismiss(.completed)
         case .failed:
             break
         case .unavailable:
-            NSSound.beep()
+            refuseCopy()
         }
     }
 
     func copyWithoutClosing() {
+        let tone = session.copyableOutput?.statusTone
         switch session.copyPrimary() {
-        case .copied: session.confirmCopiedWithoutClosing()
+        case .copied:
+            playCopySound(strings: 2, tone: tone)
+            session.confirmCopiedWithoutClosing()
         case .failed: break
-        case .unavailable: NSSound.beep()
+        case .unavailable: refuseCopy()
         }
     }
 
     func copyField(_ id: String) {
-        session.copyField(id)
+        if session.copyField(id) == .copied {
+            playCopySound(strings: 1, tone: nil)
+        }
     }
 
     /// The ⌘V button: send a real paste command to the search field so the
@@ -262,6 +334,17 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
             return
         }
         session.attach(text)
+        if let payload = session.payload, !payload.exceedsLimit {
+            // The input lands face down where its result will appear: its
+            // shape shows, its characters never do.
+            let syntax: SyntaxKind = switch payload.profile.primaryKind {
+            case .json: .json
+            case .xml, .html: .xml
+            default: .plain
+            }
+            let prefix = String(payload.text.prefix(8_192))
+            stage.prepare(for: .paste(SyntaxHighlighter.attributedString(for: prefix, syntax: syntax, style: style)))
+        }
     }
 
     func regenerate() {
@@ -269,6 +352,7 @@ public final class PanelController: NSObject, PaletteActions, PaletteCommandHand
             NSSound.beep()
             return
         }
+        stage.prepare(for: .regenerate)
         session.regenerate()
     }
 

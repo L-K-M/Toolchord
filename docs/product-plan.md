@@ -37,6 +37,10 @@ One floating, non-activating panel (760 × 460 points, growing to 600 high for a
 
 Search is focused on open. Typing filters commands by name, alias, and tool family; ⌘V attaches the clipboard as input below the search field, showing only its source, detected type, and size (the text itself appears in the tool's editor, so a pasted secret isn't on display while it is hashed or decoded). With input attached, commands that fit it appear under **Suggested for JSON** (or URL, JWT, and so on) ahead of **Other tools**; with nothing attached, recently used tools come first. The preview beside the list always shows the selected command's live result, its options, and a status such as **Valid JSON**.
 
+### Movable type
+
+When a result changes because of something the user just did (choosing a tool, an option, pasting, regenerating, or typing in an open tool), its characters move instead of being replaced: surviving characters slide to their new places, case changes turn over, new characters flap in, and removed ones drop out. Pasted input lands face down where its result will appear, showing the text's shape but none of its characters. Motion never gates copying, typing, or navigation, keeps a result readable within about 300 ms, and is off under Reduce Motion or Settings ▸ General ▸ Motion and Sound. Copying plays a plucked chord (fuller for Copy & Close, suspended when the result has a warning) under the system's interface sound setting. The [design note](movable-type.md) has the concepts and the reasoning.
+
 ### Expanded tool
 
 Return opens the selected command in the same panel: an editable input (native undo, find, and IME) beside the full result, with the command's options in the header. Inspectors show labeled fields with individual Copy buttons; generators show their value, fields, and a Regenerate button. Escape returns to search with the draft intact.
