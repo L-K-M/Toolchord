@@ -316,12 +316,17 @@ function parseXML(text, api) {
         else if (consume('<')) startElement(start);
         else {
             const frame = stack[stack.length-1];
+            let lineBreak = false;
             while (index < text.length && text[index] !== '<') {
                 if (!frame && !space(text[index])) fail('Text isn’t allowed outside the root element.');
                 if (frame && text.startsWith(']]>',index)) fail('Character data must not contain “]]>”.');
+                if (text[index] === '\n' || text[index] === '\r') lineBreak = true;
                 if (frame && !space(text[index])) frame.node.structural = false;
                 if (text[index] === '&') reference(); else advance();
             }
+            // A space between inline elements can separate words. Only replace
+            // whitespace that already contains a line break with indentation.
+            if (frame && !lineBreak) frame.node.structural = false;
         }
     }
     if (stack.length) {
