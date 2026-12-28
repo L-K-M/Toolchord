@@ -41,6 +41,12 @@ function convertCase(input, options, api, style) {
         const chars = Array.from(word);
         return chars.length ? chars[0].toUpperCase() + chars.slice(1).map(c => c.toLowerCase()).join("") : word;
     }
+    // Keep marks in the output, but look past them when comparing base letters.
+    function adjacentBase(chars, index, step) {
+        let i = index + step;
+        while (i >= 0 && i < chars.length && mark.test(chars[i])) i += step;
+        return chars[i] || "";
+    }
     function splitWords(content) {
         const chars = Array.from(content), words = [];
         let word = [];
@@ -50,10 +56,10 @@ function convertCase(input, options, api, style) {
                 if (word.length) { words.push(word.join("")); word = []; }
                 continue;
             }
-            if (word.length) {
-                const prev = word[word.length - 1];
-                if (((isNumeric(prev) || lower.test(prev)) && upper.test(c)) ||
-                    (upper.test(prev) && upper.test(c) && i + 1 < chars.length && lower.test(chars[i + 1]))) {
+            if (word.length && upper.test(c)) {
+                const prev = adjacentBase(chars, i, -1);
+                if (lower.test(prev) || (prev && isNumeric(prev)) ||
+                    (upper.test(prev) && lower.test(adjacentBase(chars, i, 1)))) {
                     words.push(word.join("")); word = [];
                 }
             }
@@ -68,7 +74,7 @@ function convertCase(input, options, api, style) {
             const c = chars[i];
             if (c === "_" || c === "-") { boundary = true; continue; }
             if (whitespace.test(c) || !isProseContent(c)) return false;
-            if (i && lower.test(chars[i - 1]) && upper.test(c)) boundary = true;
+            if (upper.test(c) && lower.test(adjacentBase(chars, i, -1))) boundary = true;
         }
         return boundary;
     }
