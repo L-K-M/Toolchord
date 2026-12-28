@@ -23,6 +23,17 @@ import Testing
 
     // MARK: - Fixtures
 
+    @Test(arguments: [
+        "9007199254740993", "-18446744073709551617", "1" + String(repeating: "0", count: 100),
+    ])
+    func roundTripBeyondMachinePrecision(_ decimal: String) throws {
+        for target in ["binary", "octal", "hex"] {
+            let encoded = try run("number.\(target)", decimal, options: ["from": "10", "prefix": "true"])
+            let decoded = try run("number.decimal", encoded.primaryText)
+            #expect(decoded.primaryText == decimal)
+        }
+    }
+
     @Test func hex_255() throws {
         let out = try run("number.hex", "255")
         #expect(out.primaryText == "ff")
