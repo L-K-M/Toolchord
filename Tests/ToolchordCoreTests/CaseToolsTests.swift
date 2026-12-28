@@ -14,6 +14,22 @@ import Testing
 
     // MARK: - Basic fixtures from brief
 
+    @Test(arguments: [
+        ("snake", "cafe\u{301}Menu", "cafe\u{301}_menu"),
+        ("snake", "caféMenu", "café_menu"),
+        ("kebab", "APIÉcole", "api-école"),
+        ("kebab", "APIE\u{301}cole", "api-e\u{301}cole"),
+        ("constant", "a\u{323}\u{302}Value", "A\u{323}\u{302}_VALUE"),
+        ("title", "cafe\u{301}Menu", "Cafe\u{301} Menu"),
+        ("sentence", "cafe\u{301}Menu", "Cafe\u{301} menu"),
+        ("title", "visit cafe\u{301}Menu", "Visit cafe\u{301}Menu"),
+        ("snake", "cafe\u{301}menu", "cafe\u{301}menu"),
+    ])
+    func identifierBoundariesKeepCombiningMarks(style: String, input: String, expected: String) throws {
+        let result = try run("case." + style, input)
+        #expect(result.primaryText.utf8.elementsEqual(expected.utf8))
+    }
+
     @Test func camelHelloWorld() throws {
         #expect(try run("case.camel", "hello world").primaryText == "helloWorld")
     }
