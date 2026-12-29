@@ -43,7 +43,10 @@ public enum InputDetector {
         let first = trimmed.unicodeScalars.first!
         let last = trimmed.unicodeScalars.last!
         if first == "{" || (first == "[" && startsLikeJSONArray(trimmed)) { kinds.insert(.json) }
-        if first == "<" && trimmed.contains(">") { kinds.insert(.xml) }
+        // The XML reader accepts one BOM at byte zero. Skip it only for the markup test.
+        let startsWithMarkup = first == "<" || (text.unicodeScalars.first == "\u{feff}" &&
+            text.unicodeScalars.dropFirst().first(where: { !$0.properties.isWhitespace }) == "<")
+        if startsWithMarkup && trimmed.contains(">") { kinds.insert(.xml) }
         if first == "\"" && last == "\"" && trimmed.unicodeScalars.count >= 2 { kinds.insert(.jsonStringLiteral) }
 
         let isSingleToken = trimmed.utf8.count <= tokenLimit && !trimmed.unicodeScalars.contains { $0.properties.isWhitespace }
@@ -59,7 +62,7 @@ public enum InputDetector {
         if !kinds.contains(.json) && kinds.isDisjoint(with: specificTokenKinds) {
             let isMarkdown = MarkupDetector.isMarkdown(sample)
             if isMarkdown { kinds.insert(.markdown) }
-            if MarkupDetector.isHTML(sample, startsWithMarkup: first == "<", isMarkdown: isMarkdown) {
+            if MarkupDetector.isHTML(sample, startsWithMarkup: startsWithMarkup, isMarkdown: isMarkdown) {
                 kinds.insert(.html)
             }
         }
@@ -166,8 +169,10 @@ public enum InputDetector {
             }
             index += 1
         }
-        guard index < scalars.count, index + 2 < scalars.count else { return false }
-        return scalars[index + 1] == "/" && scalars[index + 2] == "/"
+        // Inspect URL allows a scheme without an authority. Keep drive letters
+        // out of suggestions and leave a bare label ending in a colon alone.
+        guard index + 1 < scalars.count else { return false }
+        return index >= 2 || (index + 2 < scalars.count && scalars[index + 1] == "/" && scalars[index + 2] == "/")
     }
 
     private static func isQueryString(_ token: String) -> Bool {
@@ -377,7 +382,11 @@ public enum InputDetector {
     private static func containsHTMLEntity(_ text: Substring) -> Bool {
         var index = text.startIndex
         while let amp = text[index...].firstIndex(of: "&") {
-            let rest = text[text.index(after: amp)...].prefix(12)
+            let tail = text[text.index(after: amp)...]
+            // Unescape HTML reads up to 32 digits plus # or #x and a semicolon.
+            // Keep the shorter lookahead for named entities.
+            let limit = tail.hasPrefix("#x") || tail.hasPrefix("#X") ? 35 : (tail.hasPrefix("#") ? 34 : 12)
+            let rest = tail.prefix(limit)
             if let semicolon = rest.firstIndex(of: ";") {
                 let name = rest[..<semicolon]
                 if name.count >= 2 {
