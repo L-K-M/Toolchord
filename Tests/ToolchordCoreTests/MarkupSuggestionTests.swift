@@ -15,6 +15,12 @@ import Testing
             .map(\.id)
     }
 
+    @Test func suggestionsIncludeToolsThatAcceptTheseInputs() {
+        #expect(suggestions("\u{feff}<config/>").contains("xml.format"))
+        #expect(suggestions("mailto:dev@example.test").contains("url.inspect"))
+        #expect(suggestions("&#0000000000065;").contains("html.unescape"))
+    }
+
     @Test func markdownSuggestsRenderingFirst() {
         let ids = suggestions("# Title\n\n- one\n- two\n\nSee [docs](https://example.com).")
         #expect(Array(ids.prefix(2)) == ["markdown.html", "markdown.plaintext"])

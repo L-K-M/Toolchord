@@ -5,6 +5,37 @@ import Testing
     private func kinds(_ text: String) -> Set<InputKind> { InputDetector.profile(for: text).kinds }
     private func label(_ text: String) -> String { InputDetector.profile(for: text).label }
 
+    @Test func xmlDetectionSkipsOnlyAnInitialBOM() {
+        let input = "\u{feff} \n<config/>"
+        let profile = InputDetector.profile(for: input)
+        #expect(profile.primaryKind == .xml)
+        #expect(profile.byteCount == input.utf8.count)
+        #expect(profile.lineCount == 2)
+        #expect(!kinds(" \u{feff}<config/>").contains(.xml))
+        #expect(!kinds("\u{feff}\u{feff}<config/>").contains(.xml))
+    }
+
+    @Test(arguments: ["mailto:dev@example.test", "file:/tmp/a", "data:text/plain,Hi", "urn:isbn:123", "x://host"])
+    func detectsURISchemes(_ text: String) {
+        #expect(kinds(text).contains(.url))
+    }
+
+    @Test(arguments: ["C:x", #"D:\files"#, "a:/tmp", "12:30", "Note: hello", "Note:", "9ab:cd", "_ab:cd"])
+    func plainTextIsNotAURI(_ text: String) {
+        #expect(!kinds(text).contains(.url))
+    }
+
+    @Test func numericEntityDigitLimitMatchesDecoder() {
+        let padding = String(repeating: "0", count: 30)
+        for (start, value) in [("&#", "65"), ("&#x", "4a"), ("&#X", "4A")] {
+            #expect(kinds("a \(start)\(padding)\(value); b").contains(.htmlEntities))
+            #expect(!kinds("\(start)0\(padding)\(value);").contains(.htmlEntities))
+            #expect(!kinds("\(start)\(padding)\(value)").contains(.htmlEntities))
+        }
+        #expect(!kinds("&#00000000000a;").contains(.htmlEntities))
+        #expect(!kinds("&abcdefghijkl;").contains(.htmlEntities))
+    }
+
     @Test func noInputAndBlankInputAreDistinct() {
         let none = InputDetector.profile(for: .none)
         #expect(!none.isAttached)
