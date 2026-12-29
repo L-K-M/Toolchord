@@ -71,6 +71,12 @@ import Testing
         Fixture(command: "html.plaintext", input: "<div hidden><p>x</div>y", expected: "y", links: false),
         Fixture(command: "html.plaintext", input: "<span hidden><div>a</div>b</span>c", expected: "c", links: false),
         Fixture(command: "html.plaintext", input: "<span hidden>a</b>b</span>c", expected: "c", links: false),
+        // Only a real ancestor can end a hidden span early.
+        Fixture(command: "html.plaintext", input: "<p>keep</p><span style='display:none'>x<b>y</b></p>z</span><p>after</p>", expected: "keep\n\nafter", links: false),
+        Fixture(command: "html.plaintext", input: "<div>a<span hidden>b</section>c</span>d</div>", expected: "ad", links: false),
+        Fixture(command: "html.plaintext", input: "<section>a<span hidden>b</section>c</span>", expected: "a\nc", links: false),
+        Fixture(command: "html.plaintext", input: "<p>a<div>b<span hidden>c</p>d</span>e</div>", expected: "a\nbe", links: false),
+        Fixture(command: "html.plaintext", input: "<div><section>a</div><span hidden>b</section>c</span>d", expected: "a\nd", links: false),
         // Template content can't close an outer element.
         Fixture(command: "html.plaintext", input: "<template></p>secret</template>visible", expected: "visible", links: false),
         Fixture(command: "html.plaintext", input: "<p><span hidden><template></p></template>x</span>y", expected: "y", links: false),

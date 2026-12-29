@@ -419,32 +419,50 @@ function htmlToText(input, showLinks, api) {
         "p":1,"pre":1,"search":1,"section":1,"summary":1,"table":1,"ul":1};
     var voidEls = {"area":1,"base":1,"br":1,"col":1,"embed":1,"hr":1,"img":1,"input":1,"link":1,"meta":1,"source":1,"track":1,"wbr":1};
     var foreignRoots = {"svg":1,"math":1};
-    var maxHiddenInner = 256;
+    var maxTrackedDepth = 256;
 
     function has(obj, key) { return Object.hasOwn(obj, key); }
 
     function arrContains(arr, val) { return arr.indexOf(val) >= 0; }
 
-    function startTagEnds(h, start, inner) {
+    function startTagEnds(h, start, inner, from) {
         switch (h) {
             case "p":
                 if (!has(closesParagraph, start)) return false;
-                for (var i = 0; i < inner.length; i++) {
+                for (var i = from || 0; i < inner.length; i++) {
                     if (inner[i] === "button" || inner[i] === "table" || inner[i] === "td" ||
                         inner[i] === "th" || inner[i] === "caption" || inner[i] === "template" ||
                         inner[i] === "object") return false;
                 }
                 return true;
-            case "li": return start === "li" && !arrContains(inner, "ul") && !arrContains(inner, "ol") && !arrContains(inner, "menu") && !arrContains(inner, "dl");
+            case "li":
+                return start === "li" && inner.indexOf("ul", from) < 0 && inner.indexOf("ol", from) < 0 &&
+                    inner.indexOf("menu", from) < 0 && inner.indexOf("dl", from) < 0;
             case "dt":
             case "dd":
-                return (start === "dt" || start === "dd") && !arrContains(inner, "dl");
+                return (start === "dt" || start === "dd") && inner.indexOf("dl", from) < 0;
             case "option": return start === "option" || start === "optgroup";
-            case "tr": return start === "tr" && !arrContains(inner, "table");
+            case "tr": return start === "tr" && inner.indexOf("table", from) < 0;
             case "td":
             case "th":
-                return (start === "td" || start === "th" || start === "tr") && !arrContains(inner, "table");
+                return (start === "td" || start === "th" || start === "tr") && inner.indexOf("table", from) < 0;
             default: return false;
+        }
+    }
+
+    function updateBlockScope(tag, visible) {
+        if (tag.end) {
+            var match = visibleBlocks.lastIndexOf(tag.name);
+            if (match >= 0) visibleBlocks.length = match;
+            return;
+        }
+        // A new sibling can close an ancestor even when the sibling is hidden.
+        for (var i = visibleBlocks.length - 1; i >= 0; i--) {
+            if (startTagEnds(visibleBlocks[i], tag.name, visibleBlocks, i + 1)) visibleBlocks.length = i;
+        }
+        if (visible && has(enclosingEnds, tag.name) && !has(voidEls, tag.name)) {
+            if (visibleBlocks.length === maxTrackedDepth) visibleBlocks.shift();
+            visibleBlocks.push(tag.name);
         }
     }
 
@@ -799,6 +817,9 @@ function htmlToText(input, showLinks, api) {
     var b = utf8.encode(input);
     var frames = [];
     var depth = 0;
+    // Formatting frames omit ordinary blocks such as p, div and section.
+    // Keep the nearest visible ancestors for implied ends of hidden content.
+    var visibleBlocks = [];
     var hiddenName = null;
     var hiddenInner = [];
     var rawName = null;
@@ -1015,11 +1036,8 @@ function htmlToText(input, showLinks, api) {
                     }
                     continue;
                 }
-                if (impliedEnds && has(enclosingEnds, t.name)) {
-                    // Fall through: enclosing end closes hidden
-                } else {
-                    continue;
-                }
+                // A stray end tag must not expose the rest of a hidden subtree.
+                if (!impliedEnds || !arrContains(visibleBlocks, t.name)) continue;
             } else if (!(impliedEnds && startTagEnds(hiddenName, t.name, hiddenInner))) {
                 if (has(raw, t.name) || t.name === "textarea") { rawName = t.name; rawKeepsText = false; }
                 var inForeignContent = has(foreignRoots, hiddenName);
@@ -1031,7 +1049,7 @@ function htmlToText(input, showLinks, api) {
                 var selfClosingForeign = t.selfClosing && (inForeignContent || has(foreignRoots, t.name));
                 if (!selfClosingForeign && !has(voidEls, t.name)) {
                     if (t.name === hiddenName) hiddenSameDepth++;
-                    if (hiddenInner.length < maxHiddenInner) hiddenInner.push(t.name);
+                    if (hiddenInner.length < maxTrackedDepth) hiddenInner.push(t.name);
                     else hiddenOverflow = true;
                 }
                 continue;
@@ -1044,8 +1062,10 @@ function htmlToText(input, showLinks, api) {
 
         // Raw text elements
         if (!t.end && has(raw, t.name)) { rawName = t.name; continue; }
-        if (!t.end && t.name === "textarea" && isHiddenByAttribute(t)) { rawName = t.name; rawKeepsText = false; continue; }
-        if (!t.end && (has(hidden, t.name) || isHiddenByAttribute(t))) {
+        var startsHidden = !t.end && (has(hidden, t.name) || isHiddenByAttribute(t));
+        if (has(enclosingEnds, t.name) || t.name === "optgroup") updateBlockScope(t, !startsHidden);
+        if (startsHidden && t.name === "textarea") { rawName = t.name; rawKeepsText = false; continue; }
+        if (startsHidden) {
             if (opensHiddenContent(t)) {
                 hiddenName = t.name;
                 hiddenInner = [];
