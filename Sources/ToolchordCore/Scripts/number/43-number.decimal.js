@@ -12,8 +12,7 @@
        {"id": "16", "label": "Hex"},
        {"id": "2", "label": "Binary"},
        {"id": "8", "label": "Octal"}
-     ]},
-    {"id": "prefix", "label": "Add prefix", "defaultValue": "false"}
+     ]}
   ],
   "palette": {
     "group": "number", "groupTitle": "Number",
