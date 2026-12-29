@@ -194,6 +194,17 @@ import Testing
         #expect(out.primaryText == "ff")
     }
 
+    @Test(arguments: ["number.decimal", "number.hex", "number.binary", "number.octal"])
+    func offersPrefixOnlyWhenItChangesTheResult(_ id: String) throws {
+        let command = try #require(NumberTools.commands.first { $0.id == id })
+        let plain = try run(id, "10")
+        let prefixed = try run(id, "10", options: ["prefix": "true"])
+        let offersPrefix = command.options.contains { $0.id == "prefix" }
+        #expect(offersPrefix == (id != "number.decimal"))
+        #expect(offersPrefix == (plain.primaryText != prefixed.primaryText))
+        #expect(command.options.contains { $0.id == "from" })
+    }
+
     @Test func decimal_neverGetsPrefix() throws {
         let out = try run("number.decimal", "255", options: ["prefix": "true"])
         #expect(out.primaryText == "255")
